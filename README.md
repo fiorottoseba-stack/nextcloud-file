@@ -5,6 +5,7 @@ Esta librería usa **WebDAV** de Nextcloud para:
 - Listar carpetas.
 - Listar archivos.
 - Descargar un archivo a tu servidor local.
+- Copiar una carpeta completa de forma recursiva.
 
 ## 1) Requisitos
 
@@ -12,18 +13,23 @@ Esta librería usa **WebDAV** de Nextcloud para:
 - Extensión `curl`
 - Extensión `dom`
 
-Podés verificarlo con:
+Verificación rápida:
 
 ```bash
 php -m | grep -E 'curl|dom'
 ```
 
-## 2) Archivos
+## 2) Variables de entorno (obligatorias)
 
-- `NextcloudClient.php` → clase reutilizable.
-- `ejemplo_uso.php` → ejemplo ejecutable.
+Por seguridad, **no hay credenciales hardcodeadas**.
 
-## 3) Uso básico (copiar/pegar)
+```bash
+export NEXTCLOUD_URL="https://tu-nextcloud"
+export NEXTCLOUD_USER="tu_usuario"
+export NEXTCLOUD_PASS="tu_password"
+```
+
+## 3) Uso básico
 
 ```php
 <?php
@@ -32,151 +38,53 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/NextcloudClient.php';
 
-$nextcloudUrl = 'https://storage.telinforonline.com.ar';
-$user = 'Snissero';
-$pass = 'Magdalena12345.';
+$nextcloudUrl = getenv('NEXTCLOUD_URL') ?: '';
+$user = getenv('NEXTCLOUD_USER') ?: '';
+$pass = getenv('NEXTCLOUD_PASS') ?: '';
 
 $client = new NextcloudClient($nextcloudUrl, $user, $pass);
 
-try {
-    // Listar carpetas en raíz
-    $carpetas = $client->listFolders('/');
-    print_r($carpetas);
+$folders = $client->listFolders('/');
+$files = $client->listFiles('/');
 
-    // Listar archivos en raíz
-    $archivos = $client->listFiles('/');
-    print_r($archivos);
-
-    // Descargar archivo remoto -> local
-    // Ajustá la ruta remota al archivo real que tengas en Nextcloud
-    $client->downloadFile('/Documentos/mi-archivo.pdf', __DIR__ . '/descargas/mi-archivo.pdf');
-
-    echo "OK\n";
-} catch (Throwable $e) {
-    echo 'Error: ' . $e->getMessage() . PHP_EOL;
-}
-```
-
-## 4) Ejecutar el ejemplo incluido
-
-### Linux / macOS
-
-```bash
-export NEXTCLOUD_URL="https://storage.telinforonline.com.ar"
-export NEXTCLOUD_USER="Snissero"
-export NEXTCLOUD_PASS="Magdalena12345."
-php ejemplo_uso.php
-```
-
-### Windows (PowerShell)
-
-```powershell
-$env:NEXTCLOUD_URL="https://storage.telinforonline.com.ar"
-$env:NEXTCLOUD_USER="Snissero"
-$env:NEXTCLOUD_PASS="Magdalena12345."
-php .\ejemplo_uso.php
-```
-
-> Si no seteás variables de entorno, `ejemplo_uso.php` usa esos valores por defecto.
-
-## 5) Formato de respuesta
-
-### `listFolders('/')`
-Devuelve un array como:
-
-```php
-[
-  [
-    'name' => 'Documentos',
-    'path' => '/Documentos/',
-    'lastModified' => 'Tue, 12 Mar 2024 10:30:00 GMT'
-  ],
-  // ...
-]
-```
-
-### `listFiles('/')`
-Devuelve un array como:
-
-```php
-[
-  [
-    'name' => 'reporte.pdf',
-    'path' => '/reporte.pdf',
-    'size' => 284019,
-    'lastModified' => 'Tue, 12 Mar 2024 10:35:00 GMT',
-    'mimeType' => 'application/pdf'
-  ],
-  // ...
-]
-```
-
-## 6) Recomendaciones
-
-- En producción, **no hardcodees credenciales**; usá variables de entorno.
-- Probá primero con `listFolders('/')` para validar conexión.
-- Si falla con credenciales correctas, verificá que el usuario tenga permisos sobre la carpeta/archivo.
-
-
-## 7) Probar desde el explorador (rápido)
-
-Sí: podés probar conectividad WebDAV desde el navegador escribiendo una URL como esta:
-
-```text
-https://storage.telinforonline.com.ar/remote.php/dav/files/Snissero/
-```
-
-Si querés abrir una carpeta concreta:
-
-```text
-https://storage.telinforonline.com.ar/remote.php/dav/files/Snissero/Documentos/
-```
-
-> Importante:
-> - El usuario en la URL debe ir URL-encoded si tiene espacios o símbolos.
-> - Algunos navegadores no muestran bien WebDAV (XML crudo o descarga), pero sirve para validar que responde.
-> - Si querés validar mejor, usá `curl`:
-
-```bash
-curl -u "Snissero:Magdalena12345." -X PROPFIND   -H "Depth: 1"   -H "Content-Type: application/xml"   --data '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>'   "https://storage.telinforonline.com.ar/remote.php/dav/files/Snissero/"
-```
-
-## 8) ¿Funciona en un server local?
-
-Sí, **funciona en un servidor local** (XAMPP, WAMP, Laragon, Docker, etc.) siempre que ese servidor local tenga salida a internet y PHP con `curl` + `dom`.
-
-Ejemplo de prueba rápida desde tu servidor local:
-
-```bash
-php ejemplo_uso.php
-```
-
-Si querés forzar credenciales por entorno:
-
-```bash
-NEXTCLOUD_URL="https://storage.telinforonline.com.ar" \
-NEXTCLOUD_USER="Snissero" \
-NEXTCLOUD_PASS="Magdalena12345." \
-php ejemplo_uso.php
-```
-
-Si en local falla conexión, suele ser por firewall/proxy corporativo o bloqueo SSL del entorno.
-
-
-## 9) Ejemplo para copiar la carpeta `/test/`
-
-Si querés copiar la carpeta remota `/test/` completa (subcarpetas + archivos) a tu servidor local:
-
-```php
-require_once __DIR__ . '/NextcloudClient.php';
-
-$client = new NextcloudClient(
-    'https://storage.telinforonline.com.ar',
-    'Snissero',
-    'Magdalena12345.'
-);
-
+$client->downloadFile('/Documentos/mi-archivo.pdf', __DIR__ . '/descargas/mi-archivo.pdf');
 $client->downloadFolder('/test/', __DIR__ . '/descargas/test');
 ```
 
-Eso te crea en local la carpeta `descargas/test` con todo el contenido remoto de `/test/`.
+## 4) Ejecutar ejemplo
+
+```bash
+NEXTCLOUD_URL="https://tu-nextcloud" \
+NEXTCLOUD_USER="tu_usuario" \
+NEXTCLOUD_PASS="tu_password" \
+php ejemplo_uso.php
+```
+
+Windows PowerShell:
+
+```powershell
+$env:NEXTCLOUD_URL="https://tu-nextcloud"
+$env:NEXTCLOUD_USER="tu_usuario"
+$env:NEXTCLOUD_PASS="tu_password"
+php .\ejemplo_uso.php
+```
+
+## 5) URL WebDAV en navegador
+
+Podés probar (cambiando `tu_usuario`):
+
+```text
+https://tu-nextcloud/remote.php/dav/files/tu_usuario/
+```
+
+## 6) Ejemplo para copiar `/test/`
+
+```php
+$client->downloadFolder('/test/', __DIR__ . '/descargas/test');
+```
+
+## 7) Recomendaciones
+
+- No subas credenciales a Git.
+- Usá variables de entorno o un gestor de secretos.
+- Validá conexión primero con `listFolders('/')`.

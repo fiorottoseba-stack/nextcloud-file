@@ -4,9 +4,17 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/NextcloudClient.php';
 
-$nextcloudUrl = getenv('NEXTCLOUD_URL') ?: 'https://storage.telinforonline.com.ar';
-$user = getenv('NEXTCLOUD_USER') ?: 'Snissero';
-$pass = getenv('NEXTCLOUD_PASS') ?: 'Magdalena12345.';
+$nextcloudUrl = getenv('NEXTCLOUD_URL') ?: '';
+$user = getenv('NEXTCLOUD_USER') ?: '';
+$pass = getenv('NEXTCLOUD_PASS') ?: '';
+
+if ($nextcloudUrl === '' || $user === '' || $pass === '') {
+    fwrite(STDERR, "Faltan variables de entorno obligatorias:\n");
+    fwrite(STDERR, "- NEXTCLOUD_URL\n- NEXTCLOUD_USER\n- NEXTCLOUD_PASS\n");
+    fwrite(STDERR, "\nEjemplo:\n");
+    fwrite(STDERR, "NEXTCLOUD_URL=\"https://tu-nextcloud\" NEXTCLOUD_USER=\"tu_usuario\" NEXTCLOUD_PASS=\"tu_password\" php ejemplo_uso.php\n");
+    exit(1);
+}
 
 $client = new NextcloudClient($nextcloudUrl, $user, $pass);
 
